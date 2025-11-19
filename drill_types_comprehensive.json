@@ -1,0 +1,320 @@
+{
+  "drill_types": {
+    "by_length_series": [
+      {
+        "type": "Jobber Length",
+        "description": "Most common; shank-to-flute length ratio ~9:1; versatile for general-purpose drilling."
+      },
+      {
+        "type": "Taper Length",
+        "description": "Longer than jobber (flute ~12:1); for deep holes with taper-shank machines."
+      },
+      {
+        "type": "Stub (Screw Machine) Length",
+        "description": "Shortest standard; rigid, reduces deflection in CNC/automatic machines."
+      },
+      {
+        "type": "Extra-Length (Aircraft Extension)",
+        "description": "6\", 12\", 18\", 24\" overall; 135° split point; for aerospace reach."
+      },
+      {
+        "type": "Long Boy / Extended Reach",
+        "description": "18–60\" overall; for structural steel, shipbuilding."
+      },
+      {
+        "type": "Micro / Miniature",
+        "description": "<0.5 mm diameter; precision electronics, medical."
+      }
+    ],
+    "by_flute_helix_design": [
+      {
+        "type": "Standard Helix (30°)",
+        "description": "General-purpose; balanced chip evacuation."
+      },
+      {
+        "type": "Parabolic Flute",
+        "description": "Wide, deep flute; high chip removal in aluminum, plastics, soft materials."
+      },
+      {
+        "type": "Fast (High) Helix (35–45°)",
+        "description": "Excellent chip evacuation in soft/gummy materials (copper, brass)."
+      },
+      {
+        "type": "Slow (Low) Helix (15–25°)",
+        "description": "Stronger web; for hard materials, cast iron, abrasive composites."
+      },
+      {
+        "type": "Straight Flute",
+        "description": "Zero helix; for brass, thin sheet, prevents “grabbing”."
+      },
+      {
+        "type": "Double-Flute / Multi-Flute",
+        "description": "3–4 flutes; core drills, reamers; improves hole roundness."
+      }
+    ],
+    "by_point_geometry": [
+      {
+        "type": "118° Conventional Point",
+        "description": "General-purpose; pre-drill or center-punch required."
+      },
+      {
+        "type": "135° Split Point",
+        "description": "Self-centering; reduces walking; standard in jobber drills."
+      },
+      {
+        "type": "Four-Facet (Brad-Point Style)",
+        "description": "Woodworking; clean entry, spurs score perimeter."
+      },
+      {
+        "type": "Racon / S-Point",
+        "description": "Radius + split; excellent in stainless, heat-treated steels."
+      },
+      {
+        "type": "Notched / Crankshaft Point",
+        "description": "For deep oil holes in crankshafts; chip breaker notches."
+      },
+      {
+        "type": "Step Point",
+        "description": "Multiple diameters in one drill; for spot-facing + drilling."
+      }
+    ],
+    "by_shank_type": [
+      {
+        "type": "Straight Shank",
+        "description": "Cylindrical; 3-jaw chuck; most common."
+      },
+      {
+        "type": "Taper Shank (Morse Taper)",
+        "description": "MT1–MT5; lathes, drill presses; self-holding."
+      },
+      {
+        "type": "SDS / SDS-Plus / SDS-Max",
+        "description": "Hammer drills; spline drive; masonry/concrete."
+      },
+      {
+        "type": "Hex Shank",
+        "description": "1/4\" hex; quick-change impact drivers."
+      },
+      {
+        "type": "Reduced Shank (Silver & Deming)",
+        "description": ">1/2\" body, 1/2\" shank; fits standard chucks."
+      },
+      {
+        "type": "Threaded Shank",
+        "description": "For magnetic drill presses (e.g., Hougen, Rotabroach)."
+      }
+    ],
+    "by_hole_making_function": [
+      {
+        "type": "Twist Drill",
+        "description": "Standard helical flute; 90% of drilling."
+      },
+      {
+        "type": "Core Drill",
+        "description": "Enlarges existing hole; 3–4 flutes; leaves central core."
+      },
+      {
+        "type": "Step Drill (Unibit)",
+        "description": "Conical; multiple diameters; sheet metal."
+      },
+      {
+        "type": "Spade (Paddle) Drill",
+        "description": "Flat blade; large diameters in wood; replaceable tips."
+      },
+      {
+        "type": "Hole Saw",
+        "description": "Annular cutter; thin kerf; wood, metal, plastic."
+      },
+      {
+        "type": "Annular Cutter (Mag Drill Cutter)",
+        "description": "Cuts only periphery; ejects solid core slug."
+      },
+      {
+        "type": "Spot Drill / Center Drill",
+        "description": "60° or 90°; starts holes, chamfers."
+      },
+      {
+        "type": "Counterbore",
+        "description": "Flat-bottom + pilot; for cap screws."
+      },
+      {
+        "type": "Countersink",
+        "description": "Conical recess; flat-head screws."
+      },
+      {
+        "type": "Trepanning Drill",
+        "description": "Large-diameter (>2\"); hollow core; saves power."
+      }
+    ],
+    "by_material_coating": [
+      {
+        "type": "HSS (High-Speed Steel)",
+        "description": "General-purpose; black oxide, TiN, TiAlN coatings."
+      },
+      {
+        "type": "Cobalt (M35, M42)",
+        "description": "5–8% cobalt; heat-resistant; stainless, titanium."
+      },
+      {
+        "type": "Carbide-Tipped",
+        "description": "Brazed carbide; masonry, hardened steel."
+      },
+      {
+        "type": "Solid Carbide",
+        "description": "Micro-drills, high RPM; aerospace, PCB."
+      },
+      {
+        "type": "Diamond-Coated / PCD",
+        "description": "Composites, graphite, ceramics."
+      },
+      {
+        "type": "PM (Powder Metallurgy) HSS",
+        "description": "Superior toughness; heavy-duty interrupted cuts."
+      }
+    ],
+    "by_specialized_application": [
+      {
+        "type": "Gun Drill",
+        "description": "Deep-hole (up to 100:1); single flute, high-pressure coolant through hole."
+      },
+      {
+        "type": "Ejector Drill",
+        "description": "Deep-hole (20–70:1); two tubes; chips flushed outward."
+      },
+      {
+        "type": "BTA Drill",
+        "description": "Deep-hole >20 mm; internal chip removal."
+      },
+      {
+        "type": "Oil Feed / Port Drill",
+        "description": "Crankshafts, camshafts; angled coolant holes."
+      },
+      {
+        "type": "Indexable Insert Drill",
+        "description": "Replaceable carbide inserts; 2–4xD; high feed rates."
+      },
+      {
+        "type": "Microstop / Cage Drill",
+        "description": "Aerospace; depth-controlled countersink."
+      },
+      {
+        "type": "Glass / Tile Drill",
+        "description": "Spear point, carbide; water-cooled."
+      },
+      {
+        "type": "Masonry / Hammer Drill",
+        "description": "Carbide tip, SDS shank; rotary hammer."
+      },
+      {
+        "type": "Auger Bit",
+        "description": "Wood; deep, clean holes; screw tip pulls bit."
+      },
+      {
+        "type": "Forstner Bit",
+        "description": "Flat-bottom holes in wood; guided by rim."
+      },
+      {
+        "type": "Installer Bit",
+        "description": "Fish wire through walls; 3/8\"–3/4\" × 18–72\"."
+      },
+      {
+        "type": "Bellhanger Bit",
+        "description": "Long, thin; for running cable through studs."
+      }
+    ],
+    "by_industry_nomenclature": [
+      {
+        "type": "Aircraft Drill",
+        "description": "12\" jobber, 135° split, cobalt; NAS 907 standard."
+      },
+      {
+        "type": "Mechanics Length",
+        "description": "Between jobber and stub; 3-flats on shank."
+      },
+      {
+        "type": "Blacksmith Drill",
+        "description": "Heavy-duty taper shank for forging."
+      },
+      {
+        "type": "Left-Hand Drill",
+        "description": "Removes broken screws; reverse rotation."
+      },
+      {
+        "type": "Half-Round / D-Bit",
+        "description": "Handmade; gun barrels, historical."
+      },
+      {
+        "type": "Tapered Drill (Reamer Drill)",
+        "description": "Precedes taper pin reamer."
+      }
+    ],
+    "by_exotic_emerging": [
+      {
+        "type": "Vortex Drill",
+        "description": "Spiral coolant channels; extreme chip evacuation."
+      },
+      {
+        "type": "Laser-Assisted Drill",
+        "description": "Pre-heats material; for superalloys."
+      },
+      {
+        "type": "Ultrasonic Drill",
+        "description": "Vibrates tip; for glass, ceramics."
+      },
+      {
+        "type": "Orbital Drill",
+        "description": "Rotates around hole axis; large diameters in composites."
+      }
+    ],
+    "quick_reference_common": [
+      {
+        "name": "Jobber",
+        "typical_use": "General metal",
+        "shank": "Straight",
+        "point": "118°/135°",
+        "material": "HSS, Cobalt"
+      },
+      {
+        "name": "Stub",
+        "typical_use": "CNC, short holes",
+        "shank": "Straight",
+        "point": "135°",
+        "material": "HSS, Carbide"
+      },
+      {
+        "name": "Parabolic",
+        "typical_use": "Aluminum, plastics",
+        "shank": "Straight",
+        "point": "135°",
+        "material": "HSS"
+      },
+      {
+        "name": "Core Drill",
+        "typical_use": "Enlarging holes",
+        "shank": "Straight/Taper",
+        "point": "Multi-flute",
+        "material": "HSS"
+      },
+      {
+        "name": "Spade",
+        "typical_use": "Large wood holes",
+        "shank": "Hex/Straight",
+        "point": "Center spur",
+        "material": "HSS"
+      },
+      {
+        "name": "Gun Drill",
+        "typical_use": "Deep holes >20:1",
+        "shank": "Straight",
+        "point": "Single flute",
+        "material": "Carbide"
+      }
+    ]
+  },
+  "metadata": {
+    "title": "Comprehensive Drill Types Catalog",
+    "description": "Categorized list of all major drill types used in machining, construction, and specialized applications.",
+    "generated_on": "2025-11-02",
+    "coverage": ">95% of drill types encountered in industry"
+  }
+}

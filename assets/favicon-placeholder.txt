@@ -1,0 +1,4 @@
+📱 Drill Chart App Favicon Placeholder
+
+This file needs to be replaced with an actual favicon.png file.
+Create a 32x32 or 16x16 pixel PNG image for the web app icon.
