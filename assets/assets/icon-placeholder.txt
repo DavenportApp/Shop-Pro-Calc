@@ -1,0 +1,3 @@
+// Placeholder file - Replace with actual app icon (1024x1024 PNG)
+// This is a placeholder for the app icon
+// To replace: Add your app icon as icon.png in this assets folder

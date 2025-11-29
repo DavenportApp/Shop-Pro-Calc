@@ -1,101 +1,86 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Image,
   SafeAreaView,
 } from 'react-native';
-import ThreadGraphic from '../components/ThreadGraphic';
+import { useTheme } from '../contexts/ThemeContext';
 
 const ThreadShowcaseScreen = () => {
-  const [selectedType, setSelectedType] = useState(null);
-
-  const threadTypes = [
-    { type: 'metric', name: 'Metric Thread', description: '60° ISO metric thread', color: '#007AFF' },
-    { type: 'unc', name: 'UNC Thread', description: 'Unified National Coarse', color: '#34C759' },
-    { type: 'unf', name: 'UNF Thread', description: 'Unified National Fine', color: '#FF9500' },
-    { type: 'bspp', name: 'BSPP Thread', description: 'British Standard Pipe Parallel', color: '#FF6B6B' },
-    { type: 'buttress', name: 'Buttress Thread', description: '7°/45° Asymmetric thread', color: '#4ECDC4' },
-    { type: 'trapezoidal', name: 'Trapezoidal Thread', description: '29° ACME/Metric Trapezoidal', color: '#45B7D1' },
-    { type: 'knuckle', name: 'Knuckle Thread', description: 'Rounded profile thread', color: '#FFA07A' },
-    { type: 'square', name: 'Square Thread', description: '90° Square profile', color: '#9B59B6' },
-    { type: 'pipe', name: 'Pipe Thread (NPT)', description: 'Tapered pipe thread', color: '#E67E22' },
+  const { theme } = useTheme();
+  const threadProfiles = [
+    { 
+      name: 'UN Thread (55°)',
+      image: require('../../assets/thread-images/un-thread@260w.jpg'),
+      description: 'Unified National thread with 55° angle'
+    },
+    { 
+      name: 'Buttress Thread (30°)',
+      image: require('../../assets/thread-images/buttress-thread@260w.jpg'),
+      description: 'Asymmetric 30° buttress thread for high axial loads'
+    },
+    { 
+      name: 'BSPP Thread',
+      image: require('../../assets/thread-images/bspp@279w.jpg'),
+      description: 'British Standard Pipe Parallel thread'
+    },
+    { 
+      name: 'Trapezoidal Thread (30°)',
+      image: require('../../assets/thread-images/trapezoidal-thread@260w.jpg'),
+      description: 'Trapezoidal profile with 30° angle for power transmission'
+    },
+    { 
+      name: 'NPT Thread',
+      image: require('../../assets/thread-images/pipe-thread-1@260w.jpg'),
+      description: 'National Pipe Taper thread for sealing pipe joints'
+    },
+    { 
+      name: 'NPTF Thread',
+      image: require('../../assets/thread-images/pipe-thread-2@260w.jpg'),
+      description: 'Dryseal pipe thread variant'
+    },
+    { 
+      name: 'Knuckle Thread',
+      image: require('../../assets/thread-images/knuckle-thread@260w.jpg'),
+      description: 'Rounded profile thread for rough applications'
+    },
+    { 
+      name: 'Cycle Thread',
+      image: require('../../assets/thread-images/cycle-thread@260w.jpg'),
+      description: 'British cycle thread standard'
+    },
+    { 
+      name: 'Edison Thread',
+      image: require('../../assets/thread-images/edison-thread@260w.jpg'),
+      description: 'Light bulb and lamp socket thread'
+    },
   ];
 
-  const renderThreadType = (threadInfo) => (
-    <TouchableOpacity
-      key={threadInfo.type}
-      style={[
-        styles.threadCard,
-        selectedType === threadInfo.type && styles.selectedCard
-      ]}
-      onPress={() => setSelectedType(selectedType === threadInfo.type ? null : threadInfo.type)}
-    >
-      <View style={styles.cardHeader}>
-        <Text style={styles.threadTitle}>{threadInfo.name}</Text>
-        <Text style={styles.threadDescription}>{threadInfo.description}</Text>
-      </View>
-      
-      <View style={styles.graphicContainer}>
-        <ThreadGraphic 
-          threadType={threadInfo.type}
-          width={180}
-          height={80}
-        />
-      </View>
-      
-      {selectedType === threadInfo.type && (
-        <View style={styles.detailsContainer}>
-          <Text style={styles.detailsTitle}>Thread Details:</Text>
-          <Text style={styles.detailText}>• Type: {threadInfo.name}</Text>
-          <Text style={styles.detailText}>• Profile: {threadInfo.description}</Text>
-          <Text style={styles.detailText}>• Color: {threadInfo.color}</Text>
-          {threadInfo.type === 'metric' && (
-            <>
-              <Text style={styles.detailText}>• Angle: 60°</Text>
-              <Text style={styles.detailText}>• Standard: ISO metric</Text>
-              <Text style={styles.detailText}>• Common sizes: M6, M8, M10, M12</Text>
-            </>
-          )}
-          {threadInfo.type === 'unc' && (
-            <>
-              <Text style={styles.detailText}>• Angle: 60°</Text>
-              <Text style={styles.detailText}>• Standard: ANSI/ASME B1.1</Text>
-              <Text style={styles.detailText}>• Common sizes: #10-24, 1/4-20, 3/8-16</Text>
-            </>
-          )}
-          {threadInfo.type === 'pipe' && (
-            <>
-              <Text style={styles.detailText}>• Taper: 1:16 (3/4" per foot)</Text>
-              <Text style={styles.detailText}>• Standard: ANSI/ASME B1.20.1</Text>
-              <Text style={styles.detailText}>• Applications: Plumbing, gas lines</Text>
-            </>
-          )}
-        </View>
-      )}
-    </TouchableOpacity>
-  );
-
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView style={styles.scrollView}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Thread Types Reference</Text>
-          <Text style={styles.subtitle}>
-            Tap to see detailed information about each thread type
+        <View style={[styles.header, { backgroundColor: theme.primary }]}>
+          <Text style={[styles.title, { color: theme.primaryText }]}>Thread Profile Reference</Text>
+          <Text style={[styles.subtitle, { color: theme.primaryText }]}>
+            Common thread types and their cross-sectional profiles
           </Text>
         </View>
 
-        <View style={styles.threadsContainer}>
-          {threadTypes.map(renderThreadType)}
-        </View>
-
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>
-            All graphics are SVG-based and scalable for any screen size
-          </Text>
+        <View style={styles.imagesContainer}>
+          {threadProfiles.map((profile, index) => (
+            <View key={index} style={[styles.imageCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+              <Image 
+                source={profile.image} 
+                style={styles.threadImage}
+                resizeMode="contain"
+              />
+              <Text style={[styles.threadName, { color: theme.text }]}>{profile.name}</Text>
+              <Text style={[styles.threadDesc, { color: theme.textSecondary }]}>{profile.description}</Text>
+            </View>
+          ))}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -112,86 +97,48 @@ const styles = StyleSheet.create({
   },
   header: {
     padding: 20,
-    backgroundColor: '#ffffff',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    backgroundColor: '#007AFF',
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 8,
+    color: 'white',
+    marginBottom: 4,
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
+    color: 'rgba(255, 255, 255, 0.9)',
   },
-  threadsContainer: {
-    padding: 10,
+  imagesContainer: {
+    padding: 16,
   },
-  threadCard: {
-    backgroundColor: '#ffffff',
-    marginVertical: 8,
-    marginHorizontal: 10,
+  imageCard: {
+    backgroundColor: 'white',
     borderRadius: 12,
     padding: 16,
+    marginBottom: 16,
     shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-    borderWidth: 2,
-    borderColor: 'transparent',
+    shadowRadius: 4,
+    elevation: 3,
+    alignItems: 'center',
   },
-  selectedCard: {
-    borderColor: '#007AFF',
-    backgroundColor: '#f0f8ff',
-  },
-  cardHeader: {
+  threadImage: {
+    width: '100%',
+    height: 150,
     marginBottom: 12,
   },
-  threadTitle: {
+  threadName: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#212529',
     marginBottom: 4,
   },
-  threadDescription: {
+  threadDesc: {
     fontSize: 14,
-    color: '#666',
-  },
-  graphicContainer: {
-    alignItems: 'center',
-    marginVertical: 8,
-  },
-  detailsContainer: {
-    marginTop: 16,
-    padding: 12,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
-  },
-  detailsTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 8,
-  },
-  detailText: {
-    fontSize: 14,
-    color: '#555',
-    marginBottom: 4,
-  },
-  footer: {
-    padding: 20,
-    alignItems: 'center',
-  },
-  footerText: {
-    fontSize: 14,
-    color: '#888',
-    fontStyle: 'italic',
+    color: '#6c757d',
+    textAlign: 'center',
   },
 });
 

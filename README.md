@@ -1,4 +1,4 @@
-# Drill Chart Reference Mobile App
+# Shop-Pro Calc
 
 A comprehensive mobile app for drill chart references, thread charts, and materials information. Built with React Native and Expo for cross-platform compatibility on Android and iOS.
 

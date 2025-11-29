@@ -11,8 +11,10 @@ import {
 } from 'react-native';
 import { materials, cuttingParameters } from '../data/materials';
 import speedsData from '../data/speeds.json';
+import { useTheme } from '../contexts/ThemeContext';
 
 const MaterialsScreen = () => {
+  const { theme } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTab, setSelectedTab] = useState('materials');
   const [expandedMaterial, setExpandedMaterial] = useState(null);
@@ -24,8 +26,8 @@ const MaterialsScreen = () => {
     ...category,
     materials: category.materials.filter(material =>
       material.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      material.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      material.applications.toLowerCase().includes(searchQuery.toLowerCase())
+      (material.notes && material.notes.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (material.hardness && material.hardness.toLowerCase().includes(searchQuery.toLowerCase()))
     )
   })).filter(category => category.materials.length > 0);
 
@@ -62,40 +64,69 @@ const MaterialsScreen = () => {
   };
 
   const renderMaterialsAndParameters = () => (
-    <ScrollView style={styles.combinedContainer}>
+    <ScrollView 
+      style={styles.combinedContainer}
+      decelerationRate="fast"
+      scrollEventThrottle={16}
+      nestedScrollEnabled={true}
+    >
       {/* Materials by Category */}
       {filteredMaterials.map((category) => (
         <View key={category.category} style={styles.categoryContainer}>
-          <Text style={styles.categoryTitle}>{category.category}</Text>
+          <View style={styles.categoryHeader}>
+            <Text style={styles.categoryTitle}>{category.category}</Text>
+            <Text style={styles.categoryDensity}>Density: {category.density} lb/in³</Text>
+          </View>
           {category.materials.map((material) => (
             <TouchableOpacity
               key={material.name}
               style={styles.materialCard}
               onPress={() => setExpandedMaterial(expandedMaterial === material.name ? null : material.name)}
             >
-              <Text style={styles.materialName}>{material.name}</Text>
-              <Text style={styles.materialDescription}>{material.description}</Text>
+              <View style={styles.materialHeader}>
+                <Text style={styles.materialName}>{material.name}</Text>
+                <Text style={styles.machinabilityBadge}>M: {material.machinability}%</Text>
+              </View>
+              <Text style={styles.materialHardness}>Hardness: {material.hardness || "N/A"}</Text>
+              {material.notes && <Text style={styles.materialNotes}>{material.notes}</Text>}
               
               {expandedMaterial === material.name && (
                 <View style={styles.expandedContent}>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Applications:</Text>
-                    <Text style={styles.detailText}>{material.applications}</Text>
+                    <Text style={styles.detailLabel}>Machinability Rating:</Text>
+                    <Text style={styles.detailText}>{material.machinability}% of B1112 baseline</Text>
                   </View>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Cutting Speed:</Text>
-                    <Text style={styles.detailText}>{material.cuttingSpeed}</Text>
+                    <Text style={styles.detailLabel}>Typical Hardness:</Text>
+                    <Text style={styles.detailText}>{material.hardness || "Varies"}</Text>
                   </View>
                   <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Lubrication:</Text>
-                    <Text style={styles.detailText}>{material.lubricant}</Text>
+                    <Text style={styles.detailLabel}>Material Density:</Text>
+                    <Text style={styles.detailText}>{category.density} lb/in³</Text>
                   </View>
+                  {material.notes && (
+                    <View style={styles.detailRow}>
+                      <Text style={styles.detailLabel}>Notes:</Text>
+                      <Text style={styles.detailText}>{material.notes}</Text>
+                    </View>
+                  )}
                 </View>
               )}
             </TouchableOpacity>
           ))}
         </View>
       ))}
+
+      {/* Machinability Reference */}
+      <View style={styles.parametersSection}>
+        <Text style={styles.sectionTitle}>Machinability Reference</Text>
+        <View style={styles.referenceBox}>
+          <Text style={styles.referenceText}>• B1112 cold-drawn steel = 100% baseline</Text>
+          <Text style={styles.referenceText}>• 12L14 leaded steel ≈ 170% (easiest to machine)</Text>
+          <Text style={styles.referenceText}>• Higher % = easier to machine</Text>
+          <Text style={styles.referenceText}>• Lower % = more difficult/slower to machine</Text>
+        </View>
+      </View>
 
       {/* Cutting Parameters Reference */}
       <View style={styles.parametersSection}>
@@ -237,9 +268,9 @@ const MaterialsScreen = () => {
         <View style={styles.tableContainer}>
           <View style={styles.tableHeader}>
             <Text style={[styles.tableHeaderText, styles.materialNameColumn]}>Material</Text>
-            <Text style={[styles.tableHeaderText, styles.sfmColumn]}>SFM</Text>
-            <Text style={[styles.tableHeaderText, styles.densityColumn]}>Density</Text>
-            <Text style={[styles.tableHeaderText, styles.rpmColumn]}>RPM</Text>
+            <Text style={[styles.tableHeaderText, styles.sfmColumn]} numberOfLines={1}>SFM</Text>
+            <Text style={[styles.tableHeaderText, styles.densityColumn]}>Density{"\n"}(lb/in³)</Text>
+            <Text style={[styles.tableHeaderText, styles.rpmColumn]} numberOfLines={1}>RPM</Text>
           </View>
           <FlatList
             data={filteredSpeeds}
@@ -266,10 +297,18 @@ const MaterialsScreen = () => {
 
   const TabButton = ({ title, tab, isSelected }) => (
     <TouchableOpacity
-      style={[styles.tabButton, isSelected && styles.selectedTabButton]}
+      style={[
+        styles.tabButton,
+        { backgroundColor: theme.cardBackground, borderColor: theme.border },
+        isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }
+      ]}
       onPress={() => setSelectedTab(tab)}
     >
-      <Text style={[styles.tabButtonText, isSelected && styles.selectedTabButtonText]}>
+      <Text style={[
+        styles.tabButtonText,
+        { color: theme.textSecondary },
+        isSelected && { color: theme.primaryText }
+      ]}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -287,11 +326,12 @@ const MaterialsScreen = () => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.searchContainer}>
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.text }]}
           placeholder="Search materials, drill types..."
+          placeholderTextColor={theme.textSecondary}
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
@@ -313,7 +353,7 @@ const MaterialsScreen = () => {
       <View style={styles.contentContainer}>
         {renderContent()}
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -341,7 +381,7 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     backgroundColor: 'white',
-    padding: 12,
+    padding: 8,
     marginHorizontal: 4,
     borderRadius: 8,
     alignItems: 'center',
@@ -353,7 +393,7 @@ const styles = StyleSheet.create({
     borderColor: '#007AFF',
   },
   tabButtonText: {
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '500',
     color: '#666',
   },
@@ -385,16 +425,48 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e1e5e9',
   },
+  categoryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  categoryDensity: {
+    fontSize: 14,
+    color: '#666',
+    fontStyle: 'italic',
+  },
+  materialHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
   materialName: {
     fontSize: 18,
     fontWeight: 'bold',
     color: '#333',
-    marginBottom: 4,
+    flex: 1,
   },
-  materialDescription: {
+  machinabilityBadge: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#fff',
+    backgroundColor: '#007bff',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  materialHardness: {
     fontSize: 14,
     color: '#666',
-    marginBottom: 8,
+    marginBottom: 4,
+  },
+  materialNotes: {
+    fontSize: 13,
+    color: '#888',
+    fontStyle: 'italic',
+    marginBottom: 4,
   },
   expandedContent: {
     marginTop: 12,
@@ -423,6 +495,19 @@ const styles = StyleSheet.create({
     paddingTop: 24,
     borderTopWidth: 2,
     borderTopColor: '#007AFF',
+  },
+  referenceBox: {
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+    padding: 16,
+    marginBottom: 16,
+    borderLeftWidth: 4,
+    borderLeftColor: '#007bff',
+  },
+  referenceText: {
+    fontSize: 14,
+    color: '#333',
+    marginBottom: 8,
   },
   sectionTitle: {
     fontSize: 20,
@@ -594,7 +679,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#d1dce5',
   },
   tableHeaderText: {
-    fontSize: 16,
+    fontSize: 13,
     fontWeight: 'bold',
     color: '#495057',
     textAlign: 'center',
@@ -620,7 +705,7 @@ const styles = StyleSheet.create({
     width: 50,
   },
   densityColumn: {
-    width: 60,
+    width: 70,
   },
   rpmColumn: {
     width: 60,

@@ -6,13 +6,14 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
-  SafeAreaView,
   Platform,
 } from 'react-native';
 import drillTypesData from '../../drill_types_comprehensive.json';
 import { drillTypes as drillMaterials } from '../data/materials';
+import { useTheme } from '../contexts/ThemeContext';
 
 const DrillTypesScreen = () => {
+  const { theme } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('materials');
 
@@ -44,36 +45,44 @@ const DrillTypesScreen = () => {
 
   const CategoryButton = ({ catKey, label }) => (
     <TouchableOpacity
-      style={[styles.categoryButton, selectedCategory === catKey && styles.selectedCategoryButton]}
+      style={[
+        styles.categoryButton,
+        { backgroundColor: theme.cardBackground, borderColor: theme.border },
+        selectedCategory === catKey && { backgroundColor: theme.primary, borderColor: theme.primary }
+      ]}
       onPress={() => setSelectedCategory(catKey)}
     >
-      <Text style={[styles.categoryButtonText, selectedCategory === catKey && styles.selectedCategoryButtonText]}>
+      <Text style={[
+        styles.categoryButtonText,
+        { color: theme.textSecondary },
+        selectedCategory === catKey && { color: theme.primaryText }
+      ]}>
         {label}
       </Text>
     </TouchableOpacity>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Drill Types Reference</Text>
-        <Text style={styles.subtitle}>Comprehensive drill bit catalog</Text>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <View style={[styles.header, { backgroundColor: theme.headerBackground }]}>
+        <Text style={[styles.title, { color: theme.text }]}>Drill Types Reference</Text>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Comprehensive drill bit catalog</Text>
       </View>
 
       <View style={styles.searchContainer}>
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.text }]}
           placeholder="Search drill types..."
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholderTextColor="#999"
+          placeholderTextColor={theme.textSecondary}
         />
         {searchQuery.length > 0 && (
           <TouchableOpacity
-            style={styles.clearButton}
+            style={[styles.clearButton, { backgroundColor: theme.primary }]}
             onPress={() => setSearchQuery('')}
           >
-            <Text style={styles.clearButtonText}>✕</Text>
+            <Text style={[styles.clearButtonText, { color: theme.primaryText }]}>✕</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -89,41 +98,47 @@ const DrillTypesScreen = () => {
         ))}
       </ScrollView>
 
-      <ScrollView style={styles.contentScroll} showsVerticalScrollIndicator={false}>
+      <ScrollView 
+        style={styles.contentScroll} 
+        showsVerticalScrollIndicator={false}
+        decelerationRate="fast"
+        scrollEventThrottle={16}
+        nestedScrollEnabled={true}
+      >
         {filteredData.map((item, index) => (
-          <View key={index} style={styles.drillCard}>
-            <Text style={styles.drillType}>{item.name || item.type}</Text>
-            <Text style={styles.drillDescription}>{item.description || item.typical_use}</Text>
+          <View key={index} style={[styles.drillCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}>
+            <Text style={[styles.drillType, { color: theme.text }]}>{item.name || item.type}</Text>
+            <Text style={[styles.drillDescription, { color: theme.textSecondary }]}>{item.description || item.typical_use}</Text>
             
             {/* For drill materials (HSS, Carbide, etc.) */}
             {item.bestFor && (
               <View style={styles.detailsRow}>
-                <Text style={styles.detailLabel}>Best For:</Text>
-                <Text style={styles.detailValue}>{item.bestFor}</Text>
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Best For:</Text>
+                <Text style={[styles.detailValue, { color: theme.text }]}>{item.bestFor}</Text>
               </View>
             )}
             {item.advantages && (
               <View style={styles.detailsRow}>
-                <Text style={styles.detailLabel}>Advantages:</Text>
-                <Text style={styles.detailValue}>{item.advantages}</Text>
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Advantages:</Text>
+                <Text style={[styles.detailValue, { color: theme.text }]}>{item.advantages}</Text>
               </View>
             )}
             {item.disadvantages && (
               <View style={styles.detailsRow}>
-                <Text style={styles.detailLabel}>Disadvantages:</Text>
-                <Text style={styles.detailValue}>{item.disadvantages}</Text>
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Disadvantages:</Text>
+                <Text style={[styles.detailValue, { color: theme.text }]}>{item.disadvantages}</Text>
               </View>
             )}
             {item.maxDepth && (
               <View style={styles.detailsRow}>
-                <Text style={styles.detailLabel}>Max Depth:</Text>
-                <Text style={[styles.detailValue, styles.highlightValue]}>{item.maxDepth}</Text>
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Max Depth:</Text>
+                <Text style={[styles.detailValue, styles.highlightValue, { color: theme.primary }]}>{item.maxDepth}</Text>
               </View>
             )}
             {item.feedRange && (
               <View style={styles.detailsRow}>
-                <Text style={styles.detailLabel}>Feed Rate:</Text>
-                <Text style={[styles.detailValue, styles.highlightValue]}>{item.feedRange}</Text>
+                <Text style={[styles.detailLabel, { color: theme.textSecondary }]}>Feed Rate:</Text>
+                <Text style={[styles.detailValue, styles.highlightValue, { color: theme.primary }]}>{item.feedRange}</Text>
               </View>
             )}
             {item.peckingCycle && (
@@ -160,56 +175,49 @@ const DrillTypesScreen = () => {
           </View>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
   },
   header: {
     padding: 16,
-    backgroundColor: '#fff',
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
   },
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#333',
   },
   subtitle: {
     fontSize: 14,
-    color: '#666',
     marginTop: 4,
   },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
     margin: 12,
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ddd',
   },
   searchInput: {
     flex: 1,
     height: 44,
     fontSize: 16,
-    color: '#333',
   },
   clearButton: {
     padding: 8,
+    borderRadius: 4,
   },
   clearButtonText: {
     fontSize: 18,
-    color: '#999',
+    fontWeight: 'bold',
   },
   categoriesScroll: {
-    maxHeight: 50,
+    maxHeight: 80,
     backgroundColor: '#fff',
     borderBottomWidth: 1,
     borderBottomColor: '#e0e0e0',
@@ -221,33 +229,31 @@ const styles = StyleSheet.create({
   },
   categoryButton: {
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 18,
     borderRadius: 20,
-    backgroundColor: '#f0f0f0',
     marginRight: 8,
+    borderWidth: 1,
+    minWidth: 105,
+    minHeight: 50,
   },
   selectedCategoryButton: {
-    backgroundColor: '#007AFF',
   },
   categoryButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    textAlign: 'center',
   },
   selectedCategoryButtonText: {
-    color: '#fff',
   },
   contentScroll: {
     flex: 1,
     padding: 12,
   },
   drillCard: {
-    backgroundColor: '#fff',
     borderRadius: 8,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
     ...Platform.select({
       web: {
         boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
@@ -264,12 +270,10 @@ const styles = StyleSheet.create({
   drillType: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#007AFF',
     marginBottom: 8,
   },
   drillDescription: {
     fontSize: 14,
-    color: '#666',
     lineHeight: 20,
     marginBottom: 8,
   },

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,17 +6,20 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  SafeAreaView,
   ScrollView,
   Image,
 } from 'react-native';
 import { threadCharts } from '../data/threadCharts';
+import { FavoritesStorage } from '../utils/favoritesStorage';
+import { PreferencesStorage } from '../utils/preferencesStorage';
+import { useTheme } from '../contexts/ThemeContext';
 // import ThreadGraphic from '../components/ThreadGraphic'; // Temporarily disabled for web
 import ThreadDetailModal from '../components/ThreadDetailModal';
 
 const ThreadChartsScreen = () => {
+  const { theme } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('metric');
+  const [selectedCategory, setSelectedCategory] = useState(null);
   const [showGraphics, setShowGraphics] = useState(true);
   const [selectedThread, setSelectedThread] = useState(null);
   const [showModal, setShowModal] = useState(false);
@@ -26,19 +29,47 @@ const ThreadChartsScreen = () => {
   const [customPitch, setCustomPitch] = useState('');
   const [threadType, setThreadType] = useState('unified'); // 'unified' or 'metric'
   const [calculatedResults, setCalculatedResults] = useState(null);
-  const [showThreadProfiles, setShowThreadProfiles] = useState(true);
+  const [favorites, setFavorites] = useState({ drillSizes: [], threads: [] });
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [showCategorySelector, setShowCategorySelector] = useState(true);
 
-  const threadProfiles = [
-    { name: 'UN Thread (60°)', image: require('../../assets/thread-images/un-thread@260w.jpg'), angle: '60°', description: 'Unified National - Standard US threads' },
-    { name: 'Buttress Thread', image: require('../../assets/thread-images/buttress-thread@260w.jpg'), angle: '45°/7°', description: 'For heavy axial thrust in one direction' },
-    { name: 'BSPP Thread', image: require('../../assets/thread-images/bspp@279w.jpg'), angle: '55°', description: 'British Standard Pipe Parallel' },
-    { name: 'Trapezoidal Thread', image: require('../../assets/thread-images/trapezoidal-thread@260w.jpg'), angle: '30°', description: 'Metric power transmission threads' },
-    { name: 'Pipe Thread 1', image: require('../../assets/thread-images/pipe-thread-1@260w.jpg'), angle: 'Taper', description: 'NPT - National Pipe Thread Taper' },
-    { name: 'Pipe Thread 2', image: require('../../assets/thread-images/pipe-thread-2@260w.jpg'), angle: '60°', description: 'NPTF - Dryseal Pipe Thread' },
-    { name: 'Knuckle Thread', image: require('../../assets/thread-images/knuckle-thread@260w.jpg'), angle: 'Round', description: 'For rough or dirty applications' },
-    { name: 'Cycle Thread', image: require('../../assets/thread-images/cycle-thread@260w.jpg'), angle: '60°', description: 'BSC - British Standard Cycle' },
-    { name: 'Edison Thread', image: require('../../assets/thread-images/edison-thread@260w.jpg'), angle: 'Round', description: 'For light bulbs and lamp bases' },
-  ];
+  useEffect(() => {
+    loadFavorites();
+    loadPreferences();
+  }, []);
+
+  const loadPreferences = async () => {
+    const prefs = await PreferencesStorage.getPreferences();
+    // Don't auto-select a category on load, let user choose
+    if (prefs.threadChartsCategory && selectedCategory === null) {
+      // Only use saved preference if explicitly navigating back
+    }
+  };
+
+  const loadFavorites = async () => {
+    const favs = await FavoritesStorage.getFavorites();
+    setFavorites(favs);
+  };
+
+  const handleCategoryChange = async (category) => {
+    setSelectedCategory(category);
+    setShowCategorySelector(false);
+    await PreferencesStorage.updatePreference('threadChartsCategory', category);
+  };
+
+  const toggleFavorite = async (item, category) => {
+    const isFav = favorites.threads.some(fav => fav.size === item.size && fav.category === category);
+    if (isFav) {
+      await FavoritesStorage.removeThreadFavorite(item, category);
+    } else {
+      await FavoritesStorage.addThreadFavorite(item, category);
+    }
+    await loadFavorites();
+  };
+
+  const isFavorite = (item, category) => {
+    return favorites.threads.some(fav => fav.size === item.size && fav.category === category);
+  };
 
   const calculateCustomThread = () => {
     // All inch-based threads (unified, npt, bsp, bsw, acme)
@@ -135,31 +166,91 @@ const ThreadChartsScreen = () => {
   };
 
   const getDataByCategory = () => {
+    if (!selectedCategory) return [];
     return threadCharts[selectedCategory] || [];
   };
 
-  const filteredData = getDataByCategory().filter(item =>
-    item.size.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (item.pitch && item.pitch.includes(searchQuery)) ||
-    (item.tapDrill && item.tapDrill.toLowerCase().includes(searchQuery.toLowerCase())) ||
-    (item.decimal && item.decimal.includes(searchQuery))
-  );
+  // Search across all categories if search query exists
+  const getSearchResults = () => {
+    if (!selectedCategory) return [];
+    
+    if (!searchQuery.trim()) {
+      return getDataByCategory().map(item => ({ ...item, category: selectedCategory }));
+    }
 
-  const renderThreadSize = ({ item }) => (
-    <View style={styles.threadRow}>
-      <Text style={styles.sizeText}>{item.size}</Text>
-      {item.pitch && <Text style={styles.pitchText}>{item.pitch}</Text>}
-      <Text style={styles.tapDrillText}>{item.tapDrill}</Text>
-      <Text style={styles.decimalText}>{item.decimal}"</Text>
-    </View>
-  );
+    const allResults = [];
+    let searchLower = searchQuery.toLowerCase().trim();
+    
+    // Handle "10mm" or "10 mm" searches - extract the number for metric threads
+    const mmMatch = searchLower.match(/^(\d+\.?\d*)\s*mm$/);
+    const metricNumber = mmMatch ? mmMatch[1] : null;
+
+    Object.keys(threadCharts).forEach(category => {
+      const categoryData = threadCharts[category] || [];
+      const matches = categoryData.filter(item => {
+        // Standard search
+        const standardMatch = 
+          item.size.toLowerCase().includes(searchLower) ||
+          (item.pitch && item.pitch.toLowerCase().includes(searchLower)) ||
+          (item.tapDrill && item.tapDrill.toLowerCase().includes(searchLower)) ||
+          (item.decimal && item.decimal.includes(searchQuery));
+        
+        // Special handling for metric threads with "mm" search
+        // If user searches "10mm", also match "M10"
+        const metricMatch = metricNumber && 
+          (category === 'metric' || category === 'metric_fine') &&
+          item.size.toLowerCase() === `m${metricNumber}`;
+        
+        return standardMatch || metricMatch;
+      });
+      
+      matches.forEach(match => {
+        allResults.push({ ...match, category });
+      });
+    });
+
+    return allResults;
+  };
+
+  let filteredData = selectedCategory ? getSearchResults() : [];
+  
+  // Filter to show only favorites if toggle is on
+  if (showFavoritesOnly) {
+    filteredData = filteredData.filter(item => 
+      isFavorite(item, item.category || selectedCategory)
+    );
+  }
+
+  const renderThreadSize = ({ item }) => {
+    // For metric threads, combine size and pitch (e.g., "M8 x 1.25")
+    const displaySize = selectedCategory === 'metric' && item.pitch 
+      ? `${item.size} x ${item.pitch}` 
+      : item.size;
+    
+    return (
+      <View style={styles.threadRow}>
+        <Text style={styles.sizeText}>{displaySize}</Text>
+        {item.pitch && selectedCategory !== 'metric' && <Text style={styles.pitchText}>{item.pitch}</Text>}
+        <Text style={styles.tapDrillText}>{item.tapDrill}</Text>
+        <Text style={styles.decimalText}>{item.decimal}"</Text>
+      </View>
+    );
+  };
 
   const CategoryButton = ({ title, category, isSelected }) => (
     <TouchableOpacity
-      style={[styles.categoryButton, isSelected && styles.selectedCategoryButton]}
-      onPress={() => setSelectedCategory(category)}
+      style={[
+        styles.categoryButton,
+        { backgroundColor: theme.cardBackground, borderColor: theme.border },
+        isSelected && { backgroundColor: theme.primary, borderColor: theme.primary }
+      ]}
+      onPress={() => handleCategoryChange(category)}
     >
-      <Text style={[styles.categoryButtonText, isSelected && styles.selectedCategoryButtonText]}>
+      <Text style={[
+        styles.categoryButtonText,
+        { color: theme.textSecondary },
+        isSelected && { color: theme.primaryText }
+      ]}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -167,6 +258,138 @@ const ThreadChartsScreen = () => {
 
   // Calculate comprehensive thread specifications
   const calculateThreadSpecs = (item) => {
+    // Edison Screw threads - same V-thread formula as metric
+    if (selectedCategory === 'edison') {
+      const majorDia = parseFloat(item.size.replace('E', ''));
+      const pitch = parseFloat(item.pitch);
+      
+      if (!isNaN(majorDia) && !isNaN(pitch)) {
+        const minorDia = majorDia - (2 * 0.6134 * pitch);
+        const pitchDia = majorDia - (0.6495 * pitch);
+        const idMinorDia = majorDia - (1.0825 * pitch);
+        const blankDiaCut = majorDia + 0.01;
+        const threadDepth = 0.6134 * pitch;
+        const blankDiaRolled = majorDia - threadDepth;
+        
+        return {
+          idMinorDia: `${idMinorDia.toFixed(2)}`,
+          majorDia: `${majorDia.toFixed(2)}`,
+          pitchDia: `${pitchDia.toFixed(2)}`,
+          minorDia: `${minorDia.toFixed(2)}`,
+          blankDiaCut: `${blankDiaCut.toFixed(2)}`,
+          blankDiaRolled: `${blankDiaRolled.toFixed(2)}`,
+          unit: 'mm'
+        };
+      }
+    }
+    
+    // Trapezoidal Metric threads - 30° angle, simpler formula
+    if (selectedCategory === 'trapezoidal') {
+      const sizeMatch = item.size.match(/Tr(\d+)×(\d+)/);
+      if (sizeMatch) {
+        const majorDia = parseFloat(sizeMatch[1]);
+        const pitch = parseFloat(sizeMatch[2]);
+        
+        // Thread depth for trapezoidal = 0.5 × pitch
+        const threadDepth = 0.5 * pitch;
+        const minorDia = majorDia - (2 * threadDepth);
+        const pitchDia = majorDia - threadDepth;
+        const idMinorDia = majorDia - pitch; // Simpler for trapezoidal
+        const blankDiaCut = majorDia + 0.01;
+        const blankDiaRolled = majorDia - threadDepth;
+        
+        return {
+          idMinorDia: `${idMinorDia.toFixed(2)}`,
+          majorDia: `${majorDia.toFixed(2)}`,
+          pitchDia: `${pitchDia.toFixed(2)}`,
+          minorDia: `${minorDia.toFixed(2)}`,
+          blankDiaCut: `${blankDiaCut.toFixed(2)}`,
+          blankDiaRolled: `${blankDiaRolled.toFixed(2)}`,
+          unit: 'mm'
+        };
+      }
+    }
+    
+    // Square threads - simple formula
+    if (selectedCategory === 'square') {
+      const sizeMatch = item.size.match(/Sq(\d+)×(\d+)/);
+      if (sizeMatch) {
+        const majorDia = parseFloat(sizeMatch[1]);
+        const pitch = parseFloat(sizeMatch[2]);
+        
+        // Thread depth for square = 0.5 × pitch
+        const threadDepth = 0.5 * pitch;
+        const minorDia = majorDia - (2 * threadDepth);
+        const pitchDia = majorDia - threadDepth;
+        const idMinorDia = majorDia - pitch;
+        const blankDiaCut = majorDia + 0.01;
+        const blankDiaRolled = majorDia - threadDepth;
+        
+        return {
+          idMinorDia: `${idMinorDia.toFixed(2)}`,
+          majorDia: `${majorDia.toFixed(2)}`,
+          pitchDia: `${pitchDia.toFixed(2)}`,
+          minorDia: `${minorDia.toFixed(2)}`,
+          blankDiaCut: `${blankDiaCut.toFixed(2)}`,
+          blankDiaRolled: `${blankDiaRolled.toFixed(2)}`,
+          unit: 'mm'
+        };
+      }
+    }
+    
+    // Buttress threads - use table values (asymmetric profile)
+    if (selectedCategory === 'buttress') {
+      const majorDia = parseFloat(item.decimal);
+      
+      if (!isNaN(majorDia)) {
+        // For buttress, use direct table values since formula varies by type
+        const tapDrill = parseFloat(item.tapDrill);
+        const minorDia = tapDrill; // Approximation
+        const pitchDia = (majorDia + minorDia) / 2;
+        const idMinorDia = tapDrill;
+        const blankDiaCut = majorDia + 0.0005;
+        const threadDepth = (majorDia - minorDia) / 2;
+        const blankDiaRolled = majorDia - threadDepth;
+        
+        return {
+          idMinorDia: `${idMinorDia.toFixed(4)}`,
+          majorDia: `${majorDia.toFixed(4)}`,
+          pitchDia: `${pitchDia.toFixed(4)}`,
+          minorDia: `${minorDia.toFixed(4)}`,
+          blankDiaCut: `${blankDiaCut.toFixed(4)}`,
+          blankDiaRolled: `${blankDiaRolled.toFixed(4)}`,
+          unit: '"'
+        };
+      }
+    }
+    
+    // Stub ACME - modified ACME formula (0.3P height instead of 0.5P)
+    if (selectedCategory === 'stub_acme') {
+      const majorDia = parseFloat(item.decimal);
+      const tpiMatch = item.size.match(/-(\d+\.?\d*)/);
+      
+      if (!isNaN(majorDia) && tpiMatch) {
+        const tpi = parseFloat(tpiMatch[1]);
+        // Stub ACME has 0.3P thread height
+        const threadDepth = 0.3 / tpi;
+        const minorDia = majorDia - (2 * threadDepth);
+        const pitchDia = majorDia - threadDepth;
+        const idMinorDia = majorDia - (0.6 / tpi);
+        const blankDiaCut = majorDia + 0.0005;
+        const blankDiaRolled = majorDia - threadDepth;
+        
+        return {
+          idMinorDia: `${idMinorDia.toFixed(4)}`,
+          majorDia: `${majorDia.toFixed(4)}`,
+          pitchDia: `${pitchDia.toFixed(4)}`,
+          minorDia: `${minorDia.toFixed(4)}`,
+          blankDiaCut: `${blankDiaCut.toFixed(4)}`,
+          blankDiaRolled: `${blankDiaRolled.toFixed(4)}`,
+          unit: '"'
+        };
+      }
+    }
+    
     if (selectedCategory === 'metric' || selectedCategory === 'metric_fine' || selectedCategory === 'pg') {
       // Metric threads
       const majorDia = parseFloat(item.size.replace('M', '').replace('PG', ''));
@@ -249,275 +472,176 @@ const ThreadChartsScreen = () => {
 
   const getHeaderColumns = () => {
     return (
-      <ScrollView horizontal showsHorizontalScrollIndicator={true} style={styles.headerScrollView}>
-        <View style={styles.headerRow}>
-          <Text style={[styles.headerText, styles.fixedColumn]}>Thread</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>Tap Drill Cut</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>Roll Tap Drill</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>ID Minor Ø</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>OD Major Ø</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>OD Pitch Ø</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>OD Minor Ø</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>Blank Ø Cut</Text>
-          <Text style={[styles.headerText, styles.dataColumn]}>Blank Ø Roll</Text>
-        </View>
-      </ScrollView>
+      <View style={[styles.headerRow, { backgroundColor: theme.headerBackground }]}>
+        <Text style={[styles.headerText, { width: 30, color: theme.text }]}>★</Text>
+        <Text style={[styles.headerText, styles.fixedColumn, { color: theme.text }]}>Thread</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>Tap Cut</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>Roll Tap</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>ID Minor</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>OD Major</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>OD Pitch</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>OD Minor</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>Blk Cut</Text>
+        <Text style={[styles.headerText, styles.dataColumn, { color: theme.text }]}>Blk Roll</Text>
+      </View>
     );
   };
 
-  const renderThreadRow = ({ item }) => {
+  const renderThreadRow = ({ item, index }) => {
     const handlePress = () => {
       setSelectedThread(item);
       setShowModal(true);
     };
 
     const specs = calculateThreadSpecs(item);
+    
+    // For metric threads, combine size and pitch (e.g., "M8 x 1.25")
+    const itemCategory = item.category || selectedCategory;
+    const displaySize = (itemCategory === 'metric' || itemCategory === 'metric_fine') && item.pitch 
+      ? `${item.size} x ${item.pitch}` 
+      : item.size;
+    
+    // Show category label when searching across all categories
+    const showCategoryLabel = searchQuery.trim() && item.category && item.category !== selectedCategory;
 
     return (
       <TouchableOpacity onPress={handlePress}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={true}>
-          <View style={styles.threadRow}>
-            <Text style={[styles.sizeText, styles.fixedColumn]}>{item.size}</Text>
-            <Text style={[styles.dataText, styles.dataColumn]}>{item.tapDrill}</Text>
-            <Text style={[styles.dataText, styles.dataColumn]}>{item.rollDrill || '-'}</Text>
-            <Text style={[styles.dataText, styles.dataColumn]}>{specs.idMinorDia}{specs.unit}</Text>
-            <Text style={[styles.dataText, styles.dataColumn]}>{specs.majorDia}{specs.unit}</Text>
-            <Text style={[styles.dataText, styles.dataColumn, styles.highlightText]}>{specs.pitchDia}{specs.unit}</Text>
-            <Text style={[styles.dataText, styles.dataColumn]}>{specs.minorDia}{specs.unit}</Text>
-            <Text style={[styles.dataText, styles.dataColumn, styles.blankText]}>{specs.blankDiaCut}{specs.unit}</Text>
-            <Text style={[styles.dataText, styles.dataColumn, styles.blankText]}>{specs.blankDiaRolled}{specs.unit}</Text>
+        <View style={[
+          styles.threadRow,
+          { backgroundColor: index % 2 === 0 ? theme.evenRow : theme.oddRow, borderBottomColor: theme.border }
+        ]}>
+          <TouchableOpacity 
+            style={styles.favoriteButtonThread}
+            onPress={(e) => {
+              e.stopPropagation();
+              toggleFavorite(item, itemCategory);
+            }}
+          >
+            <Text style={[styles.favoriteIconThread, { color: theme.warning }]}>
+              {isFavorite(item, itemCategory) ? '\u2605' : '\u2606'}
+            </Text>
+          </TouchableOpacity>
+          <View style={styles.fixedColumn}>
+            <Text style={[styles.sizeText, { color: theme.text }]} numberOfLines={1} ellipsizeMode="tail">{displaySize}</Text>
+            {showCategoryLabel && <Text style={[styles.categoryLabel, { color: theme.primary, backgroundColor: theme.primary + '20' }]}>{item.category.toUpperCase()}</Text>}
           </View>
-        </ScrollView>
+          <Text style={[styles.dataText, styles.dataColumn, { color: theme.textSecondary }]} numberOfLines={1}>{item.tapDrill}</Text>
+          <Text style={[styles.dataText, styles.dataColumn, { color: theme.textSecondary }]} numberOfLines={1}>{item.rollDrill || '-'}</Text>
+          <Text style={[styles.dataText, styles.dataColumn, { color: theme.textSecondary }]} numberOfLines={1}>{specs.idMinorDia}{specs.unit}</Text>
+          <Text style={[styles.dataText, styles.dataColumn, { color: theme.textSecondary }]} numberOfLines={1}>{specs.majorDia}{specs.unit}</Text>
+          <Text style={[styles.dataText, styles.dataColumn, styles.highlightText, { color: theme.primary }]} numberOfLines={1}>{specs.pitchDia}{specs.unit}</Text>
+          <Text style={[styles.dataText, styles.dataColumn, { color: theme.textSecondary }]} numberOfLines={1}>{specs.minorDia}{specs.unit}</Text>
+          <Text style={[styles.dataText, styles.dataColumn, styles.blankText]} numberOfLines={1}>{specs.blankDiaCut}{specs.unit}</Text>
+          <Text style={[styles.dataText, styles.dataColumn, styles.blankText]} numberOfLines={1}>{specs.blankDiaRolled}{specs.unit}</Text>
+        </View>
       </TouchableOpacity>
     );
   };
 
+  // Thread type categories with full names and descriptions
+  const threadCategories = [
+    { key: 'unc', title: 'UNC - Unified Coarse', description: 'Standard American coarse threads', image: require('../../assets/thread-images/un-thread@260w.jpg') },
+    { key: 'unf', title: 'UNF - Unified Fine', description: 'Standard American fine threads', image: require('../../assets/thread-images/un-thread@260w.jpg') },
+    { key: 'metric', title: 'Metric ISO', description: 'Standard metric coarse threads', image: require('../../assets/thread-images/un-thread@260w.jpg') },
+    { key: 'metric_fine', title: 'Metric Fine', description: 'Standard metric fine threads', image: require('../../assets/thread-images/un-thread@260w.jpg') },
+    { key: 'npt', title: 'NPT - Pipe Taper', description: 'National Pipe Taper (tapered)', image: require('../../assets/thread-images/pipe-thread-1@260w.jpg') },
+    { key: 'nptf', title: 'NPTF - Pipe Taper Fuel', description: 'Dryseal pipe threads', image: require('../../assets/thread-images/pipe-thread-2@260w.jpg') },
+    { key: 'bsp', title: 'BSP - British Pipe', description: 'British Standard Pipe parallel', image: require('../../assets/thread-images/bspp@279w.jpg') },
+    { key: 'bspt', title: 'BSPT - British Pipe Taper', description: 'British Standard Pipe tapered', image: require('../../assets/thread-images/pipe-thread-1@260w.jpg') },
+    { key: 'bsw', title: 'BSW - Whitworth', description: 'British Standard Whitworth', image: require('../../assets/thread-images/un-thread@260w.jpg') },
+    { key: 'bsf', title: 'BSF - British Fine', description: 'British Standard Fine threads', image: require('../../assets/thread-images/un-thread@260w.jpg') },
+    { key: 'pg', title: 'PG - Panzergewinde', description: 'German conduit threads', image: require('../../assets/thread-images/un-thread@260w.jpg') },
+    { key: 'acme', title: 'ACME - Power Thread', description: 'Trapezoidal power transmission', image: require('../../assets/thread-images/trapezoidal-thread@260w.jpg') },
+    { key: 'edison', title: 'Edison Screw (E)', description: 'Light bulb and lamp threads', image: require('../../assets/thread-images/edison-thread@260w.jpg') },
+    { key: 'trapezoidal', title: 'Trapezoidal Metric (Tr)', description: 'ISO metric power threads', image: require('../../assets/thread-images/trapezoidal-thread@260w.jpg') },
+    { key: 'buttress', title: 'Buttress Thread', description: 'One-direction heavy loads', image: require('../../assets/thread-images/buttress-thread@260w.jpg') },
+    { key: 'square', title: 'Square Thread (Sq)', description: 'High-efficiency leadscrews', image: require('../../assets/thread-images/cycle-thread@260w.jpg') },
+    { key: 'stub_acme', title: 'Stub ACME', description: 'Shortened ACME variant', image: require('../../assets/thread-images/trapezoidal-thread@260w.jpg') },
+  ];
+
+  const renderCategorySelector = () => (
+    <ScrollView 
+      style={[styles.container, { backgroundColor: theme.background }]}
+      decelerationRate="fast"
+      scrollEventThrottle={16}
+      nestedScrollEnabled={true}
+    >
+      <View style={styles.selectorHeader}>
+        <Text style={[styles.selectorTitle, { color: theme.text }]}>Select Thread Type</Text>
+        <Text style={[styles.selectorSubtitle, { color: theme.textSecondary }]}>
+          Choose from {threadCategories.length} thread standards
+        </Text>
+      </View>
+      
+      <View style={styles.categoryGrid}>
+        {threadCategories.map((cat) => (
+          <TouchableOpacity
+            key={cat.key}
+            style={[styles.categoryCard, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+            onPress={() => handleCategoryChange(cat.key)}
+          >
+            <Image source={cat.image} style={styles.categoryImage} resizeMode="contain" />
+            <Text style={[styles.categoryTitle, { color: theme.text }]}>{cat.title}</Text>
+            <Text style={[styles.categoryDescription, { color: theme.textSecondary }]}>{cat.description}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </ScrollView>
+  );
+
+  if (showCategorySelector) {
+    return renderCategorySelector();
+  }
+
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={styles.searchContainer}>
+        <TouchableOpacity 
+          style={[styles.backButton, { backgroundColor: theme.cardBackground, borderColor: theme.border }]}
+          onPress={() => setShowCategorySelector(true)}
+        >
+          <Text style={[styles.backButtonText, { color: theme.primary }]}>← Back</Text>
+        </TouchableOpacity>
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, { backgroundColor: theme.inputBackground, borderColor: theme.border, color: theme.text }]}
           placeholder="Search thread sizes..."
+          placeholderTextColor={theme.textSecondary}
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
       </View>
 
-      {/* Custom Thread Calculator */}
-      <View style={styles.calculatorContainer}>
-        <TouchableOpacity 
-          style={styles.calculatorToggle} 
-          onPress={() => setShowCalculator(!showCalculator)}
-        >
-          <Text style={styles.calculatorToggleText}>
-            {showCalculator ? '▼' : '▶'} Custom Thread Calculator
-          </Text>
-        </TouchableOpacity>
-
-        {showCalculator && (
-          <ScrollView style={styles.calculatorForm} nestedScrollEnabled={true}>
-            <View style={styles.threadTypeSelector}>
-              <TouchableOpacity 
-                style={[styles.typeButton, threadType === 'unified' && styles.typeButtonActive]}
-                onPress={() => setThreadType('unified')}
-              >
-                <Text style={[styles.typeButtonText, threadType === 'unified' && styles.typeButtonTextActive]}>
-                  UNC/UNF
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.typeButton, threadType === 'metric' && styles.typeButtonActive]}
-                onPress={() => setThreadType('metric')}
-              >
-                <Text style={[styles.typeButtonText, threadType === 'metric' && styles.typeButtonTextActive]}>
-                  Metric
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.typeButton, threadType === 'npt' && styles.typeButtonActive]}
-                onPress={() => setThreadType('npt')}
-              >
-                <Text style={[styles.typeButtonText, threadType === 'npt' && styles.typeButtonTextActive]}>
-                  NPT/NPTF
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.typeButton, threadType === 'bsp' && styles.typeButtonActive]}
-                onPress={() => setThreadType('bsp')}
-              >
-                <Text style={[styles.typeButtonText, threadType === 'bsp' && styles.typeButtonTextActive]}>
-                  BSP/BSPT
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.typeButton, threadType === 'bsw' && styles.typeButtonActive]}
-                onPress={() => setThreadType('bsw')}
-              >
-                <Text style={[styles.typeButtonText, threadType === 'bsw' && styles.typeButtonTextActive]}>
-                  BSW/BSF
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={[styles.typeButton, threadType === 'acme' && styles.typeButtonActive]}
-                onPress={() => setThreadType('acme')}
-              >
-                <Text style={[styles.typeButtonText, threadType === 'acme' && styles.typeButtonTextActive]}>
-                  ACME
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.columnsContainer}>
-              {/* Input Column */}
-              <View style={styles.inputColumn}>
-                <Text style={styles.columnTitle}>Input</Text>
-                
-                {(threadType === 'unified' || threadType === 'npt' || threadType === 'bsp' || threadType === 'bsw' || threadType === 'acme') ? (
-                  <>
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>Major Diameter (inch)</Text>
-                      <TextInput
-                        style={styles.calculatorInput}
-                        placeholder="e.g., 0.25"
-                        keyboardType="decimal-pad"
-                        value={customMajorDiameter}
-                        onChangeText={setCustomMajorDiameter}
-                      />
-                    </View>
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>TPI (threads per inch)</Text>
-                      <TextInput
-                        style={styles.calculatorInput}
-                        placeholder="e.g., 24"
-                        keyboardType="decimal-pad"
-                        value={customTPI}
-                        onChangeText={setCustomTPI}
-                      />
-                    </View>
-                  </>
-                ) : (
-                  <>
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>Major Diameter (mm)</Text>
-                      <TextInput
-                        style={styles.calculatorInput}
-                        placeholder="e.g., 6"
-                        keyboardType="decimal-pad"
-                        value={customMajorDiameter}
-                        onChangeText={setCustomMajorDiameter}
-                      />
-                    </View>
-                    <View style={styles.inputGroup}>
-                      <Text style={styles.inputLabel}>Pitch (mm)</Text>
-                      <TextInput
-                        style={styles.calculatorInput}
-                        placeholder="e.g., 1.0"
-                        keyboardType="decimal-pad"
-                        value={customPitch}
-                        onChangeText={setCustomPitch}
-                      />
-                    </View>
-                  </>
-                )}
-
-                <TouchableOpacity style={styles.calculateButton} onPress={calculateCustomThread}>
-                  <Text style={styles.calculateButtonText}>Calculate</Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Results Column */}
-              <View style={styles.resultsColumn}>
-                {calculatedResults ? (
-                  <>
-                    <Text style={styles.columnTitle}>Results: {calculatedResults.threadSize}</Text>
-                    
-                    <View style={styles.resultsContainer}>
-                      <Text style={styles.resultsSectionTitle}>Thread Specs</Text>
-                      <View style={styles.resultRow}>
-                        <Text style={styles.resultLabel}>Major Ø:</Text>
-                        <Text style={styles.resultValue}>
-                          {calculatedResults.majorDiameter}{threadType === 'metric' ? 'mm' : '"'}
-                          {calculatedResults.majorDiameterMM && ` (${calculatedResults.majorDiameterMM}mm)`}
-                          {calculatedResults.majorDiameterInch && ` (${calculatedResults.majorDiameterInch}")`}
-                        </Text>
-                      </View>
-                      <View style={styles.resultRow}>
-                        <Text style={styles.resultLabel}>Pitch Ø:</Text>
-                        <Text style={styles.resultValue}>
-                          {calculatedResults.pitchDiameter}{threadType === 'metric' ? 'mm' : '"'}
-                          {calculatedResults.pitchDiameterMM && ` (${calculatedResults.pitchDiameterMM}mm)`}
-                          {calculatedResults.pitchDiameterInch && ` (${calculatedResults.pitchDiameterInch}")`}
-                        </Text>
-                      </View>
-                      <View style={styles.resultRow}>
-                        <Text style={styles.resultLabel}>Minor Ø:</Text>
-                        <Text style={styles.resultValue}>
-                          {calculatedResults.minorDiameter}{threadType === 'metric' ? 'mm' : '"'}
-                          {calculatedResults.minorDiameterMM && ` (${calculatedResults.minorDiameterMM}mm)`}
-                          {calculatedResults.minorDiameterInch && ` (${calculatedResults.minorDiameterInch}")`}
-                        </Text>
-                      </View>
-                      <View style={styles.resultRow}>
-                        <Text style={styles.resultLabel}>Thread Depth:</Text>
-                        <Text style={styles.resultValue}>
-                          {calculatedResults.threadDepth}{threadType === 'metric' ? 'mm' : '"'}
-                          {calculatedResults.threadDepthMM && ` (${calculatedResults.threadDepthMM}mm)`}
-                          {calculatedResults.threadDepthInch && ` (${calculatedResults.threadDepthInch}")`}
-                        </Text>
-                      </View>
-
-                      <Text style={styles.resultsSectionTitle}>Drill Sizes</Text>
-                      <View style={styles.resultRow}>
-                        <Text style={styles.resultLabel}>Tap Drill:</Text>
-                        <Text style={styles.resultValue}>
-                          {calculatedResults.tapDrill}{threadType === 'metric' ? 'mm' : '"'}
-                          {calculatedResults.tapDrillMM && ` (${calculatedResults.tapDrillMM}mm)`}
-                          {calculatedResults.tapDrillInch && ` (${calculatedResults.tapDrillInch}")`}
-                        </Text>
-                      </View>
-                      <View style={styles.resultRow}>
-                        <Text style={styles.resultLabel}>Roll Tap:</Text>
-                        <Text style={styles.resultValue}>
-                          {calculatedResults.rollTapDrill}{threadType === 'metric' ? 'mm' : '"'}
-                          {calculatedResults.rollTapDrillMM && ` (${calculatedResults.rollTapDrillMM}mm)`}
-                          {calculatedResults.rollTapDrillInch && ` (${calculatedResults.rollTapDrillInch}")`}
-                        </Text>
-                      </View>
-                      <View style={styles.resultRow}>
-                        <Text style={styles.resultLabel}>Blank Ø (Rolled):</Text>
-                        <Text style={styles.resultValue}>
-                          {calculatedResults.blankDiaRolled}{threadType === 'metric' ? 'mm' : '"'}
-                          {calculatedResults.blankDiaRolledMM && ` (${calculatedResults.blankDiaRolledMM}mm)`}
-                          {calculatedResults.blankDiaRolledInch && ` (${calculatedResults.blankDiaRolledInch}")`}
-                        </Text>
-                      </View>
-                    </View>
-                  </>
-                ) : (
-                  <View style={styles.noResultsContainer}>
-                    <Text style={styles.noResultsText}>Enter values and click Calculate</Text>
-                  </View>
-                )}
-              </View>
-            </View>
-          </ScrollView>
-        )}
+      <View style={[styles.categoryBadge, { backgroundColor: theme.primary }]}>
+        <Text style={[styles.categoryBadgeText, { color: theme.primaryText }]}>
+          {threadCategories.find(c => c.key === selectedCategory)?.title || selectedCategory?.toUpperCase()}
+        </Text>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoriesScroll}>
+      <ScrollView 
+        horizontal 
+        showsHorizontalScrollIndicator={false} 
+        style={styles.categoriesScroll}
+        decelerationRate="fast"
+        scrollEventThrottle={16}
+        nestedScrollEnabled={true}
+      >
         <View style={styles.categoriesContainer}>
-          <CategoryButton title="Metric" category="metric" isSelected={selectedCategory === 'metric'} />
-          <CategoryButton title="Metric Fine" category="metric_fine" isSelected={selectedCategory === 'metric_fine'} />
-          <CategoryButton title="UNC" category="unc" isSelected={selectedCategory === 'unc'} />
-          <CategoryButton title="UNF" category="unf" isSelected={selectedCategory === 'unf'} />
-          <CategoryButton title="NPT" category="npt" isSelected={selectedCategory === 'npt'} />
-          <CategoryButton title="NPTF" category="nptf" isSelected={selectedCategory === 'nptf'} />
-          <CategoryButton title="BSP" category="bsp" isSelected={selectedCategory === 'bsp'} />
-          <CategoryButton title="BSPT" category="bspt" isSelected={selectedCategory === 'bspt'} />
-          <CategoryButton title="BSW" category="bsw" isSelected={selectedCategory === 'bsw'} />
-          <CategoryButton title="BSF" category="bsf" isSelected={selectedCategory === 'bsf'} />
-          <CategoryButton title="PG" category="pg" isSelected={selectedCategory === 'pg'} />
-          <CategoryButton title="ACME" category="acme" isSelected={selectedCategory === 'acme'} />
+          <TouchableOpacity
+            style={[
+              styles.favoritesToggleThread,
+              { backgroundColor: theme.cardBackground, borderColor: theme.border },
+              showFavoritesOnly && { backgroundColor: '#FFD700', borderColor: '#FFD700' }
+            ]}
+            onPress={() => setShowFavoritesOnly(!showFavoritesOnly)}
+          >
+            <Text style={[
+              styles.favoritesToggleTextThread,
+              { color: theme.textSecondary },
+              showFavoritesOnly && { color: '#333' }
+            ]}>
+              ★ {showFavoritesOnly ? 'Show All' : 'Favorites'} ({favorites.threads.length})
+            </Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
 
@@ -550,33 +674,29 @@ const ThreadChartsScreen = () => {
       )}
       */}
 
-      {getHeaderColumns()}
-
       <View style={styles.contentWrapper}>
         {/* Thread Chart Table */}
-        <View style={styles.tableSection}>
-          <FlatList
-            data={filteredData}
-            renderItem={renderThreadRow}
-            keyExtractor={(item, index) => `${selectedCategory}-${index}`}
-            style={styles.list}
-            showsVerticalScrollIndicator={false}
-          />
-        </View>
-
-        {/* Thread Profile Reference Grid */}
-        <View style={styles.profileSection}>
-          <Text style={styles.profileSectionTitle}>Thread Profiles</Text>
-          <View style={styles.profileGrid}>
-            {threadProfiles.map((profile, index) => (
-              <View key={index} style={styles.profileGridCard}>
-                <Image source={profile.image} style={styles.profileGridImage} resizeMode="contain" />
-                <Text style={styles.profileGridName}>{profile.name}</Text>
-                <Text style={styles.profileGridAngle}>{profile.angle}</Text>
-              </View>
-            ))}
+        <ScrollView 
+          horizontal 
+          showsHorizontalScrollIndicator={true}
+          decelerationRate="fast"
+          scrollEventThrottle={16}
+          nestedScrollEnabled={true}
+        >
+          <View style={styles.tableSection}>
+            {getHeaderColumns()}
+            <FlatList
+              data={filteredData}
+              renderItem={renderThreadRow}
+              keyExtractor={(item, index) => `${selectedCategory}-${index}`}
+              style={styles.list}
+              showsVerticalScrollIndicator={false}
+              decelerationRate="fast"
+              scrollEventThrottle={16}
+              nestedScrollEnabled={true}
+            />
           </View>
-        </View>
+        </ScrollView>
       </View>
       
       <ThreadDetailModal
@@ -585,25 +705,22 @@ const ThreadChartsScreen = () => {
         visible={showModal}
         onClose={() => setShowModal(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8f9fa',
   },
   searchContainer: {
     padding: 16,
   },
   searchInput: {
-    backgroundColor: 'white',
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
     borderWidth: 1,
-    borderColor: '#e1e5e9',
   },
   categoriesScroll: {
     marginBottom: 16,
@@ -665,7 +782,6 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   categoryButton: {
-    backgroundColor: '#f0f4f8',
     paddingHorizontal: 16,
     paddingVertical: 10,
     marginRight: 8,
@@ -673,33 +789,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#d1dce5',
     minWidth: 70,
   },
   selectedCategoryButton: {
-    backgroundColor: '#007AFF',
-    borderColor: '#007AFF',
   },
   categoryButtonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#5a6c7d',
   },
   selectedCategoryButtonText: {
-    color: 'white',
   },
   headerRow: {
     flexDirection: 'row',
-    paddingVertical: 6,
-    backgroundColor: '#e9ecef',
-    minWidth: 990,
+    paddingVertical: 3,
+    minWidth: 660,
   },
   headerText: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#495057',
     textAlign: 'center',
-    lineHeight: 15,
+    lineHeight: 16,
   },
   list: {
     flex: 1,
@@ -761,30 +870,79 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#007AFF',
   },
-  threadRow: {
-    flexDirection: 'row',
-    paddingVertical: 12,
+  threadRowContainer: {
     backgroundColor: 'white',
     borderBottomWidth: 1,
     borderBottomColor: '#e1e5e9',
-    minWidth: 990,
+  },
+  threadRow: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#e1e5e9',
+    minWidth: 660,
+  },
+  evenRow: {
+    backgroundColor: 'white',
+  },
+  oddRow: {
+    backgroundColor: '#D1E7FF',
   },
   fixedColumn: {
-    width: 100,
-    paddingHorizontal: 6,
+    width: 85,
+    paddingHorizontal: 3,
+    justifyContent: 'center',
   },
   dataColumn: {
-    width: 90,
-    paddingHorizontal: 4,
+    width: 60,
+    paddingHorizontal: 1,
+    justifyContent: 'center',
   },
   sizeText: {
-    fontSize: 14,
+    fontSize: 12,
     textAlign: 'center',
-    color: '#333',
     fontWeight: '600',
+    numberOfLines: 1,
+  },
+  categoryLabel: {
+    fontSize: 10,
+    textAlign: 'center',
+    color: '#007AFF',
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  favoriteButtonThread: {
+    width: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+  },
+  favoriteIconThread: {
+    fontSize: 18,
+  },
+  favoritesToggleThread: {
+    backgroundColor: 'white',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    marginLeft: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e1e5e9',
+  },
+  favoritesToggleThreadActive: {
+    backgroundColor: '#FFD700',
+    borderColor: '#FFD700',
+  },
+  favoritesToggleTextThread: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#666',
+  },
+  favoritesToggleTextThreadActive: {
+    color: '#333',
   },
   dataText: {
-    fontSize: 13,
+    fontSize: 11,
     textAlign: 'center',
     color: '#495057',
   },
@@ -879,12 +1037,12 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   inputColumn: {
-    flex: 1,
-    minWidth: 200,
+    flex: 0.6,
+    minWidth: 120,
   },
   resultsColumn: {
-    flex: 1,
-    minWidth: 200,
+    flex: 1.4,
+    minWidth: 240,
   },
   columnTitle: {
     fontSize: 14,
@@ -899,7 +1057,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   inputLabel: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '500',
     color: '#495057',
     marginBottom: 4,
@@ -907,21 +1065,22 @@ const styles = StyleSheet.create({
   calculatorInput: {
     backgroundColor: 'white',
     borderRadius: 6,
-    padding: 10,
-    fontSize: 14,
+    padding: 8,
+    fontSize: 13,
     borderWidth: 1,
     borderColor: '#e1e5e9',
   },
   calculateButton: {
     backgroundColor: '#28a745',
     borderRadius: 8,
-    padding: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
     alignItems: 'center',
     marginTop: 8,
   },
   calculateButtonText: {
     color: 'white',
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
   },
   resultsContainer: {
@@ -973,6 +1132,100 @@ const styles = StyleSheet.create({
     color: '#1971c2',
     flex: 1.5,
     textAlign: 'right',
+  },
+  selectorHeader: {
+    padding: 20,
+    marginBottom: 16,
+    backgroundColor: 'white',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e1e5e9',
+  },
+  selectorTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    color: '#212529',
+    marginBottom: 4,
+  },
+  selectorSubtitle: {
+    fontSize: 14,
+    textAlign: 'center',
+    color: '#6c757d',
+    marginTop: 4,
+  },
+  categoryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    padding: 16,
+    justifyContent: 'space-between',
+  },
+  categoryCard: {
+    width: '48%',
+    backgroundColor: 'white',
+    padding: 20,
+    marginBottom: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e1e5e9',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  categoryImage: {
+    width: 80,
+    height: 80,
+    marginBottom: 12,
+  },
+  categoryIcon: {
+    fontSize: 40,
+    marginBottom: 8,
+  },
+  categoryTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    textAlign: 'center',
+    color: '#212529',
+    marginBottom: 4,
+  },
+  categoryDescription: {
+    fontSize: 12,
+    textAlign: 'center',
+    color: '#6c757d',
+    opacity: 0.8,
+    lineHeight: 16,
+  },
+  backButton: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#007AFF',
+    marginRight: 12,
+    backgroundColor: 'white',
+  },
+  backButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  categoryBadge: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 8,
+    backgroundColor: '#e7f5ff',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#339af0',
+  },
+  categoryBadgeText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#1971c2',
   },
 });
 
