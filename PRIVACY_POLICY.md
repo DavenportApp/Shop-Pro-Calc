@@ -63,7 +63,7 @@ You have complete control over any data stored locally on your device:
 
 If you have any questions about this Privacy Policy or the App's privacy practices, please contact us at:
 
-**Email:** [Your email address]  
+**Email:** screwmachinetech@outlook.com  
 **Developer:** Dave Bryan  
 **App:** Shop-Pro Calc
 
